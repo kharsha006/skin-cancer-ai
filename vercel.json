@@ -1,9 +1,10 @@
 {
-  "buildCommand": "npm run build",
-  "devCommand": "next dev",
-  "installCommand": "npm install",
+  "buildCommand": "cd frontend && npm run build",
+  "devCommand": "cd frontend && next dev",
+  "installCommand": "npm install && cd frontend && npm install",
   "framework": "nextjs",
   "nodejs": "18.x",
+  "outputDirectory": "frontend/.next",
   "env": {
     "NEXTAUTH_URL": {
       "description": "URL of your deployed app (https://skin-cancer-ai.vercel.app)",
