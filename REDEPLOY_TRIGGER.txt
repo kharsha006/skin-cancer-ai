@@ -1,0 +1,4 @@
+# 🔄 Vercel Redeploy Trigger
+
+This file triggers a redeploy to force Vercel to rebuild with the latest code.
+Timestamp: 2026-04-13 20:00:00
