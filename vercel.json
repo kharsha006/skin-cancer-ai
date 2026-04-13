@@ -1,26 +1,50 @@
 {
-  "buildCommand": "npm run build && pip install -r requirements.txt",
+  "buildCommand": "npm run build",
   "devCommand": "next dev",
-  "installCommand": "npm install && pip install -r requirements.txt",
+  "installCommand": "npm install",
   "framework": "nextjs",
+  "nodejs": "18.x",
   "env": {
     "NEXTAUTH_URL": {
-      "description": "URL of your deployed app",
-      "example": "https://yourdomain.vercel.app"
+      "description": "URL of your deployed app (https://skin-cancer-ai.vercel.app)",
+      "required": true
     },
     "NEXTAUTH_SECRET": {
-      "description": "Secret key for NextAuth.js (generate with: openssl rand -base64 32)",
-      "example": "your-secret-key-here"
+      "description": "Secret key for NextAuth.js",
+      "required": true
+    },
+    "USE_SIMULATION": {
+      "description": "Use simulation mode (true) or real model (false)",
+      "value": "true"
     },
     "MODEL_PATH": {
       "description": "Path to the model file or S3 URL",
-      "example": "/tmp/best_dermai_v2.pt"
+      "value": "/tmp/best_dermai_v2.pt"
     }
   },
   "rewrites": [
     {
       "source": "/api/:path*",
       "destination": "/api/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/:path*",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET, POST, PUT, DELETE, OPTIONS"
+        },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Content-Type"
+        }
+      ]
     }
   ]
 }
