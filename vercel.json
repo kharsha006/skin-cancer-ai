@@ -1,0 +1,26 @@
+{
+  "buildCommand": "npm run build && pip install -r requirements.txt",
+  "devCommand": "next dev",
+  "installCommand": "npm install && pip install -r requirements.txt",
+  "framework": "nextjs",
+  "env": {
+    "NEXTAUTH_URL": {
+      "description": "URL of your deployed app",
+      "example": "https://yourdomain.vercel.app"
+    },
+    "NEXTAUTH_SECRET": {
+      "description": "Secret key for NextAuth.js (generate with: openssl rand -base64 32)",
+      "example": "your-secret-key-here"
+    },
+    "MODEL_PATH": {
+      "description": "Path to the model file or S3 URL",
+      "example": "/tmp/best_dermai_v2.pt"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/:path*"
+    }
+  ]
+}

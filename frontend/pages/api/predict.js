@@ -60,44 +60,83 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const COLAB_URL = process.env.COLAB_URL;
+  // ✅ Try real backend first, fallback to simulation
+  const BACKEND_URL = process.env.BACKEND_URL || process.env.COLAB_URL;
+  const USE_SIMULATION = process.env.USE_SIMULATION === 'true';
 
-  if (COLAB_URL) {
+  // ✅ Collect request body
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(chunk);
+  }
+  const body = Buffer.concat(chunks);
+
+  // ✅ Try to call real backend
+  if (BACKEND_URL && !USE_SIMULATION) {
     try {
-      const chunks = [];
-      for await (const chunk of req) {
-        chunks.push(chunk);
-      }
-      const body = Buffer.concat(chunks);
-
-      const response = await fetch(`${COLAB_URL}/analyze`, {
+      const backendResponse = await fetch(`${BACKEND_URL}/analyze`, {
         method: "POST",
         headers: {
-          "Content-Type": req.headers["content-type"],
+          "Content-Type": req.headers["content-type"] || "multipart/form-data",
           "Content-Length": body.length,
         },
         body,
+        timeout: 30000,
       });
 
-      if (!response.ok) {
-        throw new Error(`Backend responded with status ${response.status}`);
+      if (!backendResponse.ok) {
+        console.warn(`Backend returned ${backendResponse.status}, falling back to simulation`);
+      } else {
+        const raw = await backendResponse.json();
+        const classInfo = CLASSES[raw.class_id] || { risk: "Medium", label: raw.class_id };
+        const risk = raw.risk || classInfo.risk;
+
+        // Build explanation
+        let explanation;
+        const metadataContext = [];
+        
+        if (raw.metadata?.age) {
+          metadataContext.push(`Patient age: ${raw.metadata.age}`);
+        }
+        if (raw.metadata?.sex) {
+          const sexLabel = raw.metadata.sex === "M" ? "Male" : raw.metadata.sex === "F" ? "Female" : "Other";
+          metadataContext.push(`Sex: ${sexLabel}`);
+        }
+        if (raw.metadata?.location) {
+          metadataContext.push(`Lesion location: ${raw.metadata.location}`);
+        }
+
+        const metadataStr = metadataContext.length > 0 ? ` [${metadataContext.join(", ")}]` : "";
+        
+        if (risk === "High") {
+          explanation = `The model classified this lesion as ${classInfo.label}${metadataStr}. High-confidence malignant or potentially malignant features were detected including irregular borders, asymmetric color distribution, and abnormal dermoscopic structures. ${raw.risk_adjustment?.reason ? raw.risk_adjustment.reason + ". " : ""}Immediate consultation with a board-certified dermatologist is strongly recommended.`;
+        } else if (risk === "Medium") {
+          explanation = `The model detected a ${classInfo.label}${metadataStr}. While this classification carries moderate concern, clinical evaluation by a dermatologist is advised to confirm the diagnosis and determine appropriate management. ${raw.risk_adjustment?.reason ? raw.risk_adjustment.reason + "." : ""}`;
+        } else {
+          explanation = `The lesion was classified as ${classInfo.label}${metadataStr}, a typically benign finding. No high-risk malignant features detected. ${raw.risk_adjustment?.reason ? raw.risk_adjustment.reason + ". " : ""}Continue routine annual skin examinations and monitor for any changes.`;
+        }
+
+        return res.status(200).json({
+          class_id: raw.class_id,
+          prediction: classInfo.label,
+          risk,
+          confidence: raw.confidence,
+          explanation,
+          all_probs: raw.all_probs || {},
+          heatmap: raw.heatmap ?? null,
+          metadata: raw.metadata || {},
+          risk_adjustment: raw.risk_adjustment || {},
+          simulated: false,
+        });
       }
+    } catch (err) {
+      console.error("⚠️  Backend unreachable, falling back to simulation:", err.message);
+    }
+  }
 
-      const raw = await response.json();
-
-      // raw: { class_id, prediction, confidence, all_probs, metadata, risk_adjustment }
-      const classInfo = CLASSES[raw.class_id] || { risk: "Medium", label: raw.class_id };
-      const risk = raw.risk || classInfo.risk;
-
-      // Build explanation including metadata context
-      let explanation;
-      const metadataContext = [];
-      
-      if (raw.metadata?.age) {
-        metadataContext.push(`Patient age: ${raw.metadata.age}`);
-      }
-      if (raw.metadata?.sex) {
-        const sexLabel = raw.metadata.sex === "M" ? "Male" : raw.metadata.sex === "F" ? "Female" : "Other";
+  // ✅ Return simulated result as fallback
+  return res.status(200).json(simulateResult());
+}
         metadataContext.push(`Sex: ${sexLabel}`);
       }
       if (raw.metadata?.location) {
